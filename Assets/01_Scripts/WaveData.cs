@@ -10,6 +10,7 @@ public class WaveData : ScriptableObject
         // 여기서 따로 들고 있지 않는다 — 프리팹과 kind가 어긋나는 실수(예: 근접 프리팹인데
         // kind만 Boss로 잘못 지정)를 원천 차단한다.
         public GameObject enemyPrefab;
+        public SpawnPoint.Entrance entrance;
 
         // 이 웨이브에서 이 종류가 총 몇 마리 나올지. 스폰 순서를 정할 때 "남은 수량에 비례한
         // 확률 가중치"로도 함께 쓰인다(WaveManager 참고) — 값이 클수록 자주 뽑히고, 0이 되면
@@ -25,8 +26,11 @@ public class WaveData : ScriptableObject
     }
 
     public SpawnEntry[] entries;
+    public bool roundRobinEntries;
+    [Min(0f)] public float prepTimeOverride;
 
-    // 몹 한 마리를 스폰한 뒤 다음 한 마리를 스폰하기까지의 고정 대기 시간(초) — 종류와 무관하게
-    // 항상 이 간격으로 끊임없이 스폰된다. 웨이브 전체 길이는 대략 (entries의 count 합) * spawnInterval.
+    // 그룹을 구분하지 않는 웨이브는 이 간격으로 한 마리씩 스폰한다.
     public float spawnInterval = 0.6f;
+    public int spawnGroupSize;
+    public float spawnGroupGap;
 }

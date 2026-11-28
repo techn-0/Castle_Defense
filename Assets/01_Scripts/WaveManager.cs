@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class WaveManager : MonoBehaviour
@@ -7,6 +6,9 @@ public class WaveManager : MonoBehaviour
     public WaveData[] waves;
     public float prepTime = 5f;
     public int waveClearBonus = 10;
+    public bool skipUpgradeChoices;
+
+    public event System.Action PreparingNextWave;
 
     TileGrid grid;
     int waveIndex = -1;
@@ -25,7 +27,7 @@ public class WaveManager : MonoBehaviour
 
     void Update()
     {
-        if (!GameManager.I.IsPlaying) return;
+        if (!GameManager.I.IsPlaying || Time.timeScale == 0f) return;
         // 없으면 Time.timeScale=0이어도 Input.GetKeyDown(Return)은 계속 감지되어
         // 강화 패널이 떠 있는 동안 StartWave()가 조기 실행되는 버그가 생긴다.
         if (awaitingChoice) return;
@@ -44,7 +46,7 @@ public class WaveManager : MonoBehaviour
             if (waveIndex + 1 < waves.Length)
             {
                 awaitingChoice = true;
-                if (UpgradeChoiceManager.I != null) UpgradeChoiceManager.I.ShowChoices(OnUpgradeChosen);
+                if (!skipUpgradeChoices && UpgradeChoiceManager.I != null) UpgradeChoiceManager.I.ShowChoices(OnUpgradeChosen);
                 else OnUpgradeChosen(); // 씬에 매니저 배치를 깜빡한 경우의 안전장치
             }
             else
@@ -60,7 +62,12 @@ public class WaveManager : MonoBehaviour
         BeginPrep();
     }
 
-    void BeginPrep() { prepTimer = prepTime; }
+    void BeginPrep()
+    {
+        float overrideTime = waves[waveIndex + 1].prepTimeOverride;
+        prepTimer = overrideTime > 0f ? overrideTime : prepTime;
+        PreparingNextWave?.Invoke();
+    }
 
     void StartWave()
     {
@@ -69,8 +76,8 @@ public class WaveManager : MonoBehaviour
         StartCoroutine(SpawnWave(waves[waveIndex]));
     }
 
-    // 몹 종류를 "남은 수량에 비례한 확률"로 뽑아 고정 간격(spawnInterval)마다 한 마리씩
-    // 끊임없이 스폰한다. 매번 완전히 독립적인 확률로 뽑으면 count=1인 보스가 아예 안 나오거나
+    // 기본 웨이브는 몹 종류를 "남은 수량에 비례한 확률"로 뽑는다. 매번 독립적인 확률로
+    // 뽑으면 count=1인 보스가 아예 안 나오거나
     // 여러 번 나올 수 있어서, 뽑힌 만큼 그 종류의 남은 수량을 줄여나가는 "복원 없는 가중 추첨"
     // 방식을 쓴다 — 순서는 랜덤하게 섞이면서도 웨이브가 끝날 때까지 각 종류가 정확히
     // authored된 count만큼만 나오는 걸 보장한다.
@@ -87,18 +94,37 @@ public class WaveManager : MonoBehaviour
             totalRemaining += remaining[i];
         }
 
+        int next = 0;
+        int spawnedInGroup = 0;
         while (totalRemaining > 0)
         {
-            int pick = Random.Range(0, totalRemaining);
-            int idx = 0;
-            int acc = remaining[0];
-            while (pick >= acc) acc += remaining[++idx];
+            int idx;
+            if (wave.roundRobinEntries)
+            {
+                while (remaining[next] == 0) next = (next + 1) % entryCount;
+                idx = next;
+                next = (next + 1) % entryCount;
+            }
+            else
+            {
+                int pick = Random.Range(0, totalRemaining);
+                idx = 0;
+                int acc = remaining[0];
+                while (pick >= acc) acc += remaining[++idx];
+            }
 
             SpawnOne(wave.entries[idx]);
             remaining[idx]--;
             totalRemaining--;
+            spawnedInGroup++;
 
-            yield return new WaitForSeconds(wave.spawnInterval);
+            float delay = wave.spawnInterval;
+            if (totalRemaining > 0 && spawnedInGroup == wave.spawnGroupSize)
+            {
+                spawnedInGroup = 0;
+                delay = wave.spawnGroupGap;
+            }
+            yield return new WaitForSeconds(delay);
         }
 
         spawning = false;
@@ -106,7 +132,12 @@ public class WaveManager : MonoBehaviour
 
     void SpawnOne(WaveData.SpawnEntry entry)
     {
-        var spawnCells = new List<Vector3Int>(grid.GetSpawnCells());
+        var spawnCells = grid.GetSpawnCells(entry.entrance);
+        if (spawnCells.Count == 0)
+        {
+            Debug.LogError($"No spawn point for {entry.entrance}.", this);
+            return;
+        }
         var cell = spawnCells[Random.Range(0, spawnCells.Count)];
         var go = Instantiate(entry.enemyPrefab, grid.CellToWorld(cell), Quaternion.identity);
 

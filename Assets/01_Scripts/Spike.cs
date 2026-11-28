@@ -11,6 +11,7 @@ public class Spike : MonoBehaviour
 
     public int damage = 1;
     public int durability = 3;
+    public bool reusable;
     public float slowMultiplier = 0.5f;
     public float slowDuration = 3f;
     public AudioClip hitSfx;
@@ -56,11 +57,23 @@ public class Spike : MonoBehaviour
         if (sr == null) return;
         bool slowActive = UpgradeManager.I != null && UpgradeManager.I.SpikeSlowUnlocked;
         Color mul = slowActive ? SlowTintColor : Color.white;
-        sr.color = new Color(baseColor.r * mul.r, baseColor.g * mul.g, baseColor.b * mul.b, baseColor.a);
+        float alpha = reusable && durability == 0 ? 0.35f : 1f;
+        sr.color = new Color(baseColor.r * mul.r, baseColor.g * mul.g, baseColor.b * mul.b, baseColor.a * alpha);
+    }
+
+    public bool Reload(int capacity)
+    {
+        if (!reusable || durability >= capacity) return false;
+        maxDurability = Mathf.Max(maxDurability, capacity);
+        durability = capacity;
+        UpdateSlowTint();
+        healthBar.SetFraction((float)durability / maxDurability);
+        return true;
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
+        if (durability <= 0) return;
         var enemy = other.GetComponent<Enemy>();
         if (enemy == null) return;
 
@@ -72,7 +85,12 @@ public class Spike : MonoBehaviour
         {
             if (destroySfx != null) AudioSource.PlayClipAtPoint(destroySfx, transform.position);
             EffectsUtil.SpawnBurst(transform.position, Color.red);
-            Destroy(gameObject);
+            if (reusable)
+            {
+                UpdateSlowTint();
+                healthBar.SetFraction(0f);
+            }
+            else Destroy(gameObject);
             return;
         }
         if (hitSfx != null) AudioSource.PlayClipAtPoint(hitSfx, transform.position);

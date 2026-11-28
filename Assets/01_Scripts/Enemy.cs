@@ -58,6 +58,7 @@ public class Enemy : MonoBehaviour
     readonly Dictionary<Vector3Int, int> lureDist = new();
 
     int hp;
+    bool defeated;
     TileGrid grid;
     Vector3Int currentCell;
     Vector3Int? targetCell;
@@ -483,9 +484,11 @@ public class Enemy : MonoBehaviour
 
     public void TakeDamage(int dmg)
     {
+        if (defeated) return;
         hp -= dmg;
         if (hp <= 0)
         {
+            defeated = true;
             if (deathSfx != null) AudioSource.PlayClipAtPoint(deathSfx, transform.position);
             EffectsUtil.SpawnBurst(transform.position, baseColor);
             Economy.I.AddGold(goldReward);

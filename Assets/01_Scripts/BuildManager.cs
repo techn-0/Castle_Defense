@@ -213,7 +213,7 @@ public class BuildManager : MonoBehaviour
     GameObject StructureAt(Vector3Int cell)
     {
         if (Wall.ByCell.TryGetValue(cell, out var wall)) return wall.gameObject;
-        if (Spike.ByCell.TryGetValue(cell, out var spike)) return spike.gameObject;
+        if (Spike.ByCell.TryGetValue(cell, out var spike) && !spike.reusable) return spike.gameObject;
         if (FireTrap.ByCell.TryGetValue(cell, out var fireTrap)) return fireTrap.gameObject;
         if (ExplosiveTrap.ByCell.TryGetValue(cell, out var explosiveTrap)) return explosiveTrap.gameObject;
         return null;

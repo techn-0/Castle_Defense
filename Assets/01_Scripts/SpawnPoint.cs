@@ -4,6 +4,10 @@ using UnityEngine;
 // SpawnPoint를 스캔해 스폰 셀 목록을 채운다. 여러 개 두면 다중 스폰 지점이 된다.
 public class SpawnPoint : MonoBehaviour
 {
+    public enum Entrance { Any, MainGate, WaterGate }
+
+    public Entrance entrance;
+
     void OnDrawGizmos()
     {
         Gizmos.color = Color.cyan;

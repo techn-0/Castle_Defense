@@ -17,6 +17,7 @@ public class TileGrid : MonoBehaviour
     HashSet<TileBase> walkableSet;
     Vector3Int? castleCell;
     readonly List<Vector3Int> spawnCells = new();
+    readonly Dictionary<SpawnPoint.Entrance, List<Vector3Int>> entrances = new();
     BoundsInt bounds;
 
     void Awake()
@@ -30,7 +31,18 @@ public class TileGrid : MonoBehaviour
         if (castle != null) castleCell = WorldToCell(castle.transform.position);
 
         foreach (var sp in FindObjectsByType<SpawnPoint>(FindObjectsSortMode.None))
-            spawnCells.Add(WorldToCell(sp.transform.position));
+        {
+            var cell = WorldToCell(sp.transform.position);
+            spawnCells.Add(cell);
+            if (sp.entrance == SpawnPoint.Entrance.Any) continue;
+
+            if (!entrances.TryGetValue(sp.entrance, out var cells))
+            {
+                cells = new List<Vector3Int>();
+                entrances.Add(sp.entrance, cells);
+            }
+            cells.Add(cell);
+        }
     }
 
     public bool InBounds(Vector3Int cell) => bounds.Contains(cell);
@@ -62,7 +74,12 @@ public class TileGrid : MonoBehaviour
         if (castleCell.HasValue) yield return castleCell.Value;
     }
 
-    public IEnumerable<Vector3Int> GetSpawnCells() => spawnCells;
+    public IReadOnlyList<Vector3Int> GetSpawnCells(SpawnPoint.Entrance entrance = SpawnPoint.Entrance.Any)
+    {
+        if (entrance == SpawnPoint.Entrance.Any) return spawnCells;
+        if (entrances.TryGetValue(entrance, out var cells)) return cells;
+        return System.Array.Empty<Vector3Int>();
+    }
 
     static readonly Vector3Int[] Dirs4 = { Vector3Int.up, Vector3Int.down, Vector3Int.left, Vector3Int.right };
 
